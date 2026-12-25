@@ -83,6 +83,7 @@ final class Updates {
                     if(location==null)throw new IOException("Missing location");
                     url=new URL(url,location);continue;
                 }
+                if(status==404)throw new FileNotFoundException("Release is not ready");
                 if(status!=200 || c.getContentLengthLong()>max)throw new IOException("HTTP "+status);
                 try(InputStream stream=c.getInputStream()){
                     byte[] buf=new byte[16384];

@@ -42,13 +42,9 @@ small,.small{font-size:.83rem;color:var(--sub);line-height:1.5}
 .hero .cta{margin-top:17px;display:inline-flex;align-items:center;gap:10px;background:#102f30;color:#fff;border-radius:26px;padding:10px 17px;font-size:.89rem;font-weight:700}
 .hero>svg{position:absolute;right:2%;top:50%;transform:translateY(-48%);width:35%;max-width:140px;z-index:-1}
 .intro{margin:4px 0 18px}.intro p{margin-top:5px}
-.areas{background:var(--card);border-radius:22px;padding:0 16px}
-.area{display:flex;width:100%;border-radius:0;gap:12px;min-height:64px;padding:12px 0;border-bottom:1px solid var(--line);text-align:left}
-.area:last-child{border-bottom:none}.area small{font-weight:450;display:block;font-size:.8rem}
-.area .num{color:var(--key);font-size:.87rem;background:var(--in);height:33px;width:33px;border-radius:11px;display:grid;place-items:center;flex:none;font-variant-numeric:tabular-nums}
-.area>svg{color:var(--sub)}
-@media(max-width:380px){.area{gap:9px;font-size:.94rem}.areas{padding:0 12px}.area>small{display:none}}
-.big .area>small{display:none}
+.practice{padding:4px 18px}
+.practice .line{min-height:76px}
+.practice .line small{margin-top:3px}
 nav{position:fixed;bottom:0;left:0;width:100%;padding:5px max(8px,calc(50vw - 350px)) calc(5px + env(safe-area-inset-bottom));background:var(--tab);border-top:1px solid var(--line);display:flex;z-index:4}
 nav:empty{display:none}
 nav button{flex:1;flex-direction:column;font-size:.78rem;gap:3px;color:var(--muted);padding:6px 0;position:relative}

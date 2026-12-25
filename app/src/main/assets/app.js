@@ -104,9 +104,11 @@ function home(){
       <p>20문제 · 150분 · 60점 이상 합격</p><span class="cta">실전 모드 ${icon('arrow',17)}</span>${art}`,'hero')}
    <div class="between section"><h2>언어별 핵심 유형</h2>${btn('config:10','혼합 연습 '+icon('arrow',16),'text')}</div>
    <div class="language-list">${Study.focusLangs.map((lang,i)=>btn('config:'+lang,`<span><strong>${label(lang)}</strong>${icon('next',16)}</span><small>${['구조체·포인터','상속·생성자','슬라이싱·복사'][i]}</small>`,'language lang'+i)).join('')}</div>
-   <div class="between section"><h2>출제 영역 <span class="good">12</span></h2>${btn('config:all','전체 섞기 '+icon('arrow',16),'text')}</div>
-   <div class="areas">${all.map(a=>btn('config:'+a,`<span class="num">${String(a).padStart(2,'0')}</span><span class="grow">${areas[a]}${a===10?'<small>C · Java · Python</small>':''}</span><small>${BANK.filter(q=>q.area===a&&q.lang!=='C++').length}문제</small>${arrow}`,'area')).join('')}</div>
-   ${row('config:C++','추가 연습 · C++','실전 모드 출제에서 제외')}
+   <div class="mt card practice">
+   ${row('config:8','SQL 연습','조회 결과 · 조인 · 빈칸 채우기')}
+   ${row('mix','개념과 계산','이론 단답형 · 약술 · 계산 문제')}
+   ${row('config:all','전체 섞기','시간 제한 없이 전 범위 연습')}
+   </div>
    <div class="foot">창작 문제 ${BANK.length.toLocaleString('ko-KR')}개 · 변형 포함 · 기기 자동 저장</div>`;
 }
 function opts(action,list,current,format=x=>x,cls=''){
@@ -115,7 +117,7 @@ function opts(action,list,current,format=x=>x,cls=''){
 function setup(key){
   if(key)config={key,choice:key,lang:key,count:10};
   const sel=config.choice;
-  const limit=['wrong','saved'].includes(sel)?state[sel].length:20;
+  const limit=sel==='due'?core.due(state).length:['wrong','saved'].includes(sel)?state[sel].length:20;
   const sizes=[...new Set([5,10,20].map(n=>Math.min(n,limit)))];
   config.count=Math.min(config.count,limit);
   const lang=config.lang;
@@ -127,10 +129,17 @@ function setup(key){
     '<p class="tip">시간 제한 없이 풀고 해설을 바로 확인하세요.</p>'+
     btn('start','연습 시작하기','primary mt launch'));
 }
+function mix(){
+  sheet('개념과 계산',row('config:theory','개념 섞어 풀기','단답형과 약술형')+
+    row('config:math','계산 집중 연습','스케줄링, IP 주소, 페이지 교체 등')+
+    row('config:written','약술형 쓰기','예시 답안과 비교하고 직접 채점')+
+    '<details><summary>주제 직접 고르기</summary>'+
+    all.filter(a=>![8,10].includes(a)).map(a=>row('config:'+a,areas[a])).join('')+'</details>');
+}
 function exam(){
   config={key:'exam',choice:'exam',count:20};
   sheet('실전 모드',`<h3>전 범위 20문제 · 2시간 30분</h3>
-    <p class="gap">12개 영역에서 C·Java·Python 코드 7문제, SQL 3문제, 개념·계산·약술 10문제를 출제합니다. 앱의 연습 기준은 문항당 5점, 60점 이상입니다.</p>
+    <p class="gap">C·Java·Python 코드 7문제, SQL 3문제, 개념·계산·약술 10문제를 출제합니다. 앱의 연습 기준은 문항당 5점, 60점 이상입니다.</p>
     <p class="gap">해설은 제출 후에 볼 수 있습니다. 앱을 닫아도 시간이 흐르며 시간이 끝나면 저장된 답으로 자동 채점합니다.</p>${btn('start','실전 시작하기','primary mt')}`);
 }
 function start(force=false){
@@ -213,7 +222,7 @@ function results(){
  <div class="between gap"><strong class="score">${r.score}점</strong>${r.key==='exam'?`<b class="${r.score>=60?'good':'bad'}">${r.score>=60?'합격선 도달':'60점 미만'}</b>`:''}</div>
  <div class="gap">${meter(n/total)}</div><div class="between mt"><b class="good">정답 ${n}개</b><b class="bad">오답 ${total-n}개</b><small>총 ${total}문제</small></div></div>
  ${r.ids.some(id=>get(id).keys)?'<p class="mt">약술형은 핵심어로 임시 채점했어요. 해설을 펼쳐 의미와 순서를 비교하고 판정을 고쳐 주세요.</p>':''}
- <div class="buttons mt">${btn('tab:notes','복습하러 가기','soft')}${!['wrong','saved','exam'].includes(r.key)?btn('again','새 문제 풀기','primary'):btn('tab:home','학습 홈','primary')}</div>
+ <div class="buttons mt">${btn('tab:notes','복습하러 가기','soft')}${!['wrong','saved','due','exam'].includes(r.key)?btn('again','새 문제 풀기','primary'):btn('tab:home','학습 홈','primary')}</div>
  <h2 class="section">답안과 해설</h2>${r.ids.map((id,i)=>{
   const q=get(id),ok=r.correct[i];
   return `<details class="card" id="r${i}"><summary><strong class="${ok?'good':'bad'}">${i+1}. ${ok?'정답':'오답'}</strong>　${subject(q)}${q.keys?' · 약술':''}</summary>
@@ -235,17 +244,20 @@ function adjust(i){
  const el=$('#r'+i);el.open=true;el.scrollIntoView({block:'start'});toast('점수와 기록을 수정했어요.');
 }
 function notes(){
- const ids=state[pane],wrong=pane==='wrong';
- return title('복습 노트')+opts('pane',['wrong','saved'],pane,p=>(p==='wrong'?'오답':'북마크')+' '+state[p].length)+
- (ids.length?`<p>${wrong?'다시 맞힌 문제는 오답에서 빠집니다.':'따로 표시한 문제를 모았어요.'}</p>${btn('config:'+pane,'가리고 다시 풀기','primary mt')}
+ const due=core.due(state),ids=pane==='due'?due:state[pane],wrong=pane==='wrong';
+ const labels={wrong:'오답',saved:'북마크',due:'오늘 복습'};
+ const spacing='다시 맞힌 오답은 1일, 3일, 7일, 14일 간격으로 복습합니다.';
+ return title('복습 노트')+opts('pane',['wrong','saved','due'],pane,p=>labels[p]+' '+(p==='due'?due.length:state[p].length))+
+ (ids.length?`<p>${wrong?'다시 맞힌 문제는 오답에서 빠집니다.':pane==='due'?spacing:'따로 표시한 문제를 모았어요.'}</p>${btn('config:'+pane,'가리고 다시 풀기','primary mt')}
  <div class="mt">${ids.slice().reverse().slice(0,shown).map(id=>{
    const q=get(id);return `<button data-do="read:${id}" class="card between"><span class="grow"><b class="good small">${subject(q)} ${q.topic?'· '+esc(q.topic):''}</b>
    <span class="truncate gap">${esc(q.prompt)}</span></span>${arrow}</button>`;
  }).join('')}</div>${ids.length>shown?btn('more','더 보기','soft mt'):''}`:
- `<div class="card empty">${icon(wrong?'check':'mark',36)}<h3>${wrong?'남은 오답이 없어요':'북마크가 비어 있어요'}</h3>
- <p>${wrong?'틀리거나 건너뛴 문제는 제출 후 모아 드려요.':'풀이 중 오른쪽 책갈피를 눌러 저장하세요.'}</p>${btn('tab:home','학습하러 가기','primary mt')}</div>`);
+ `<div class="card empty">${icon(wrong?'check':pane==='due'?'time':'mark',36)}<h3>${wrong?'남은 오답이 없어요':pane==='due'?'오늘 복습할 문제가 없어요':'북마크가 비어 있어요'}</h3>
+ <p>${wrong?'틀리거나 건너뛴 문제는 제출 후 모아 드려요.':pane==='due'?spacing:'풀이 중 오른쪽 책갈피를 눌러 저장하세요.'}</p>${btn('tab:home','학습하러 가기','primary mt')}</div>`);
 }
 function read(id){
+ if(state.active?.end && state.active.ids.includes(id))return toast('실전 모드에서 풀고 있는 문제는 제출 후 확인하세요.');
  const q=get(id), last=state.history.find(s=>s.ids.includes(id)),i=last?.ids.indexOf(id);
  sheet(subject(q),problem(q)+`<details><summary>정답과 해설 보기</summary>${last?`<p>최근 답안　${esc(last.input[i]||'미작성')}</p><p>내 메모　${esc(last.notes[i]||'없음')}</p>`:''}
    ${feedback(q,last?.correct[i]??true)}</details>
@@ -276,7 +288,8 @@ function settings(){
  <h2 class="section">학습 데이터</h2><div class="card"><p>답안, 풀이 메모와 기록은 이 기기에 저장됩니다. 앱을 삭제하기 전에 백업하세요.</p>
  ${native?row('export','백업 파일 저장')+row('import','백업 불러오기'):''}</div>
  <div class="card">${row('guide','공부 순서와 채점 안내')}
- <p class="mt">실기노트 · 정보처리 실무<br>12개 영역 · ${new Set(BANK.map(q=>q.family)).size}개 기본 유형<br>변형 포함 창작 문제 ${BANK.length.toLocaleString('ko-KR')}개</p></div>`;
+ ${row('config:C++','추가 연습 · C++','실전 모드 출제에서 제외')}
+ <p class="mt">실기노트 · 정보처리 실무<br>${new Set(BANK.map(q=>q.family)).size}개 기본 유형 · 변형 포함 ${BANK.length.toLocaleString('ko-KR')}문제</p></div>`;
 }
 
 window.offerRestore=text=>{
@@ -307,6 +320,7 @@ function handle(el){
  switch(act){
   case 'tab': shown=20;render(x);break;
   case 'config':setup(x);break;
+  case 'mix':mix();break;
   case 'guide':guide();break;
   case 'exam':exam();break;
   case 'language':config.lang=x;config.choice=x;setup();break;

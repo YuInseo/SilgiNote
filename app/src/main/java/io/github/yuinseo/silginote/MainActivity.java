@@ -18,7 +18,8 @@ public final class MainActivity extends Activity {
     private WebView view;
     private SharedPreferences data;
     private Updates updates;
-    private boolean checking, installing;
+    private volatile boolean checking;
+    private boolean installing;
     private static final int INSTALL_PERMISSION = 9;
     private static final String ROOT = "https://appassets.androidplatform.net/";
     private static final int EXPORT = 1, IMPORT = 2, LIMIT = 4 * 1024 * 1024;
@@ -30,6 +31,7 @@ public final class MainActivity extends Activity {
         updates = new Updates(this);
         updates.configure(updates.enabled());
         view = new WebView(this);
+        view.setBackgroundColor(0xff181a20);
         WebSettings settings = view.getSettings();
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -81,6 +83,8 @@ public final class MainActivity extends Activity {
             try {
                 updates.check(manual);
                 status=updates.available()>0 ? "새 버전 설치를 준비했어요." : "최신 버전입니다.";
+            } catch(FileNotFoundException e) {
+                status="배포 파일이 아직 준비되지 않았어요. 잠시 후 다시 확인해 주세요.";
             } catch(SecurityException e) {
                 status="업데이트 검증에 실패해 설치를 중단했어요.";
             } catch(Exception e) {

@@ -93,3 +93,32 @@ test("Spacing, case, repeat avoidance and score history",()=>{
   assert.equal(unique(groups).length,30);
   assert.equal(state.history.length,100);
 });
+
+test('Review dates follow local calendar days and a repeat mistake restarts the cycle',()=>{
+  const engine=Study.make(bank),state=clean();
+  const at=n=>new Date(2026,6,n,18,0).getTime();
+  const wrong=begin('1',5,state,at(1));finish(state,at(1));
+  const retry=begin('wrong',5,state,at(1));
+  retry.input=retry.ids.map(id=>get(id).a[0]);
+  finish(state,at(1));
+  assert.equal(engine.due(state,at(1)).length,0);
+  assert.equal(engine.due(state,at(2)).length,5);
+  const next=begin('due',5,state,at(2));
+  next.input=next.ids.map((id,i)=>i?get(id).a[0]:'');
+  finish(state,at(2));
+  assert.deepEqual(state.wrong,[next.ids[0]]);
+  assert.equal(engine.due(state,at(4)).length,0);
+  assert.equal(engine.due(state,at(5)).length,4);
+});
+test('Focused written, theory and calculation sessions are complete with distinct families',()=>{
+ for(const key of ['written','theory','math']){
+   for(const count of [5,10,20]){
+     const s=begin(key,count,clean());
+     const items=s.ids.map(get);
+     assert.equal(unique(items.map(q=>q.family)).length,count);
+     if(key==='math')assert.ok(items.every(q=>q.topic==='계산 연습'));
+     if(key==='written')assert.ok(items.every(q=>q.keys));
+     if(key==='theory')assert.ok(items.every(q=>q.id.startsWith('t')||q.keys));
+   }
+ }
+});

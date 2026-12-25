@@ -10,9 +10,10 @@ const Study = (() => {
   const focusLangs=Object.keys(tracks);
   const languages=[...focusLangs,'C++'];
   const topics=focusLangs.flatMap(lang=>tracks[lang].map((_,i)=>lang+'-'+i));
+  const drills={theory:'개념 섞어 풀기',written:'약술형 쓰기',math:'계산 집중 연습'};
   const all = areas.slice(1).map((_,i)=>i+1);
-  const label = key => key === 'exam' ? '실전 모드' : key === 'wrong' ? '오답 복습' : key === 'saved' ? '북마크 복습' :
-    key === 'all' ? '전 영역 연습' :
+  const label = key => key === 'exam' ? '실전 모드' : key==='due' ? '오늘 복습' : key === 'wrong' ? '오답 복습' : key === 'saved' ? '북마크 복습' :
+    key === 'all' ? '전 범위 연습' : drills[key] ? drills[key] :
     topics.includes(key) ? key.split('-')[0]+' · '+tracks[key.split('-')[0]][+key.split('-')[1]] :
     languages.includes(key) ? (key==='C'?'C언어':key) : areas[Number(key)];
   function shuffled(list) {
@@ -25,8 +26,23 @@ const Study = (() => {
   }
   function make(bank) {
     const byId = new Map(bank.map(q=>[q.id,q]));
+    // Use local calendar days. A second attempt on the same day does not advance the spacing.
+    function due(state, now=Date.now()){
+      const day=t=>{const d=new Date(t);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;};
+      const schedule=new Map(),intervals=[1,3,7,14];
+      for(const result of state.history.slice().reverse()){
+        const at=day(result.time);
+        result.ids.forEach((id,i)=>{
+          const last=schedule.get(id);
+          if(!result.correct[i])schedule.set(id,{at,step:-1});
+          else if(last && (last.step<0 || last.at<at))schedule.set(id,{at,step:last.step+1});
+        });
+      }
+      return [...schedule].filter(([id,v])=>!state.wrong.includes(id) && v.step>=0 &&
+        v.step<intervals.length && v.at+intervals[v.step]<=day(now)).map(([id])=>id);
+    }
     function select(key, count, seen, wrong=[]) {
-      if(key === 'wrong' || key==='saved') return shuffled(wrong).slice(0,count);
+      if(['wrong','saved','due'].includes(key)) return shuffled(wrong).slice(0,count);
       if(topics.includes(key)){
         const [name,index]=key.split('-');
         const items=bank.filter(q=>q.lang===name && q.track===+index);
@@ -48,19 +64,24 @@ const Study = (() => {
       const exam = key === 'exam';
       const essayArea = exam ? shuffled([1,2,3,4,5,6,7,9,12])[0] : 0;
       const language = languages.includes(key);
-      const scope = exam || key==='all' ? all : language ? [10] : [Number(key)];
+      const drill=!!drills[key];
+      const scope = exam || drill || key==='all' ? all : language ? [10] : [Number(key)];
       let slots = [];
       if(exam) slots = [...all,10,10,10,10,10,10,8,8];
       else while(slots.length<count) slots.push(...shuffled(scope));
       const buckets = new Map();
       for(const q of bank) {
         if(!scope.includes(q.area) || (language && q.lang!==key) || (q.lang==='C++' && key!=='C++')) continue;
+        if(key==='written' && !q.keys)continue;
+        if(key==='math' && q.topic!=='계산 연습')continue;
+        if(key==='theory' && !q.id.startsWith('t') && !q.keys)continue;
         if(!buckets.has(q.family)) buckets.set(q.family,{area:q.area,lang:q.lang,used:0,items:[]});
         const b = buckets.get(q.family);
         b.items.push(q);
         b.used += seen[q.id]||0;
       }
       const pool = shuffled([...buckets.values()]).sort((a,b)=>a.used-b.used);
+      if(drill)return shuffled(pool.slice(0,count)).map(b=>shuffled(b.items).sort((a,c)=>(seen[a.id]||0)-(seen[c.id]||0))[0].id);
       const bucketsFor11 = pool.filter(b=>b.area===11).length;
       let langs = [];
       return shuffled(slots.slice(0,count).map(area=>{
@@ -76,7 +97,8 @@ const Study = (() => {
       }));
     }
     function begin(key,count,state,now=Date.now()) {
-      const ids = select(key,count,state.seen,key==='saved'?state.saved:state.wrong);
+      const ids = select(key,count,state.seen,key==='due'?due(state,now):key==='saved'?state.saved:state.wrong);
+      if(!ids.length)throw Error('복습할 문제가 없습니다.');
       for(const id of ids) state.seen[id]=(state.seen[id]||0)+1;
       return state.active = {key,ids,at:0,start:now,end:key==='exam'?now+9000000:0,
         input:ids.map(()=>''),notes:ids.map(()=>''),checked:ids.map(()=>false),marks:ids.map(()=>false)};
@@ -106,7 +128,7 @@ const Study = (() => {
         seen[id]=n;
       }
       function read(s,active) {
-        assert(['exam','wrong','saved','all',...languages,...topics,...all.map(String)].includes(s.key));
+        assert(['exam','wrong','saved','due','all',...Object.keys(drills),...languages,...topics,...all.map(String)].includes(s.key));
         assert(Array.isArray(s.ids) && s.ids.length>0 && s.ids.length<=20 && s.ids.every(id=>byId.has(id)));
         const len=s.ids.length;
         assert(new Set(s.ids).size===len && Array.isArray(s.input) && s.input.length===len &&
@@ -126,7 +148,7 @@ const Study = (() => {
       return {version:1,active:x.active?read(x.active,true):null,seen,wrong:[...new Set(x.wrong)],history:x.history.map(s=>read(s,false)),
         saved:[...new Set(x.saved)],light:!!x.light,big:!!x.big,goal:[5,10,20,30,50].includes(x.goal)?x.goal:10};
     }
-    return {byId,select,begin,finish,clean};
+    return {byId,select,begin,finish,clean,due};
   }
   function matches(q,answer) {
     if(q.keys) {
@@ -134,7 +156,8 @@ const Study = (() => {
       return q.keys.every(group=>group.some(k=>norm(answer).includes(norm(k))));
     }
     const norm=t=>q.area===10 ? t.trim().replace(/\s+/g,' ') :
-      q.area===8 ? t.trim().toUpperCase().replace(/\s+/g,' ') :
+      q.area===8 ? t.trim().toUpperCase().replace(/\s+/g,' ').replace(/(\d)\.0+(?= |$)/g,'$1') :
+      q.topic==='계산 연습' ? t.trim().replace(/\s+/g,' ') :
       t.trim().normalize('NFC').toLowerCase().replace(/[\s-]+/g,'');
     return q.a.some(value=>norm(value)===norm(answer));
   }
