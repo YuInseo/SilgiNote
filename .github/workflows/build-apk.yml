@@ -54,7 +54,9 @@ jobs:
       - name: Prepare SDK
         run: |
           set -euo pipefail
-          sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+          if [[ ! -f "$ANDROID_HOME/platforms/android-34/android.jar" || ! -x "$ANDROID_HOME/build-tools/34.0.0/apksigner" ]]; then
+            JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
+          fi
           code=$(git rev-list --count HEAD)
           echo "CI_VERSION_CODE=$code" >> "$GITHUB_ENV"
           echo "CI_VERSION_NAME=1.0.$((code-1))" >> "$GITHUB_ENV"
