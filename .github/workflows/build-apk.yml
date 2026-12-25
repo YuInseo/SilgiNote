@@ -72,7 +72,7 @@ jobs:
           trap 'rm -f "$SILGI_STORE"' EXIT
           printf '%s' "$KEY" | base64 -d > "$SILGI_STORE"
           unset KEY
-          ./gradlew --no-daemon --console=plain :app:assembleRelease
+          ./gradlew --no-daemon --console=plain :app:lintRelease :app:assembleRelease
           cp app/build/outputs/apk/release/app-release.apk SilgiNote.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs SilgiNote.apk
       - name: Publish versioned GitHub Release

@@ -17,7 +17,14 @@ fs.mkdirSync(out,{recursive:true});
  assert.equal(await page.locator('.language').count(),3);
  assert.equal(await page.locator('main').textContent().then(t=>t.includes('출제 영역')),false);
  await snap('dark');
+ for(const key of ['math','written','theory']){
+   await tap('mix');await tap('config:'+key);await tap('count:20');await tap('start');
+   if(await page.locator('dialog[open]').count())await tap('replace');
+   if(key==='written')assert.equal(await page.locator('textarea#answer').count(),1);
+   await tap('exit');
+ }
  await tap('config:10');await tap('language:Java');await tap('track:Java-1');await tap('count:5');await tap('start');
+ await tap('replace');
  await snap('java');
  await tap('flag');await page.locator('[data-do^="save:"]').first().click();
  await page.locator('#answer').fill('test');

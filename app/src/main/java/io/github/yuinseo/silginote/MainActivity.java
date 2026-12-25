@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
@@ -59,12 +60,16 @@ public final class MainActivity extends Activity {
         view.addJavascriptInterface(new Store(), "Silgi");
         setContentView(view);
         view.loadUrl(ROOT + "index.html");
-        if (updates.enabled()) checkUpdate(false);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
+        }
     }
 
     @Override protected void onResume() {
         super.onResume();
         notifyVersion();
+        if (updates.enabled() && !checking) checkUpdate(false);
     }
 
     private void notifyVersion() {

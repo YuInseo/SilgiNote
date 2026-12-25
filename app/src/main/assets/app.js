@@ -166,8 +166,12 @@ function problem(q){
 }
 const bookmark=id=>ib('save:'+id,'mark','북마크',state.saved.includes(id));
 const subject=q=>q.lang||areas[q.area];
+function drill(q){
+ const key=q.track!==undefined?q.lang+'-'+q.track:q.keys?'written':q.topic==='계산 연습'?'math':q.lang==='C++'?'C++':String(q.area);
+ return btn('config:'+key,label(key)+' 더 풀기','soft fill mt');
+}
 function feedback(q,ok){
- return `<div class="answer card"><div class="between"><strong class="${ok?'good':'bad'}">${q.keys?'핵심어 기준 · ':''}${ok?'정답':'오답'}</strong><small>${q.keys?'예시 답안':esc(q.topic||'모범 답안')}</small></div>
+ return `<div class="answer card"><div class="between"><strong class="${ok!==false?'good':'bad'}">${ok===undefined?'해설':(q.keys?'약술 · ':'')+(ok?'정답':'오답')}</strong><small>${q.keys?'예시 답안':esc(q.topic||'모범 답안')}</small></div>
  <strong class="model">${esc(q.a[0])}</strong>${q.a.length>1?`<p>인정 답안　${esc(q.a.slice(1).join(' / '))}</p>`:''}
  <p>${esc(q.why)}</p>${q.keys?'<p>핵심어만 비교했어요. 뜻과 순서는 직접 확인해 주세요.</p>':''}</div>`;
 }
@@ -228,7 +232,7 @@ function results(){
   return `<details class="card" id="r${i}"><summary><strong class="${ok?'good':'bad'}">${i+1}. ${ok?'정답':'오답'}</strong>　${subject(q)}${q.keys?' · 약술':''}</summary>
     <div class="between"><strong>문제</strong>${bookmark(id)}</div>${problem(q)}
     <p>내 답안　${esc(r.input[i])||'미작성'}</p>${r.notes[i]?`<p>메모　${esc(r.notes[i])}</p>`:''}${feedback(q,ok)}
-    ${r.input[i].trim()?btn('adjust:'+i,ok?'오답으로 정정':'정답으로 정정','outline'):''}
+    ${r.input[i].trim()?btn('adjust:'+i,ok?'오답으로 정정':'정답으로 정정','outline'):''}${drill(q)}
    </details>`;
  }).join('')}`;
 }
@@ -260,7 +264,7 @@ function read(id){
  if(state.active?.end && state.active.ids.includes(id))return toast('실전 모드에서 풀고 있는 문제는 제출 후 확인하세요.');
  const q=get(id), last=state.history.find(s=>s.ids.includes(id)),i=last?.ids.indexOf(id);
  sheet(subject(q),problem(q)+`<details><summary>정답과 해설 보기</summary>${last?`<p>최근 답안　${esc(last.input[i]||'미작성')}</p><p>내 메모　${esc(last.notes[i]||'없음')}</p>`:''}
-   ${feedback(q,last?.correct[i]??true)}</details>
+   ${feedback(q,last?.correct[i])}${drill(q)}</details>
    ${btn('save:'+id,state.saved.includes(id)?'북마크 해제':'북마크에 추가','soft mt')}`);
 }
 function stats(){
