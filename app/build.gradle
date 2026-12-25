@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}
+
+android {
+    namespace 'io.github.yuinseo.silginote'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.yuinseo.silginote'
+        minSdk 26
+        targetSdk 34
+        versionCode = (System.getenv('CI_VERSION_CODE') ?: "1").toInteger()
+        versionName = System.getenv('CI_VERSION_NAME') ?: '1.0.0'
+    }
+    signingConfigs {
+        release {
+            if (System.getenv('SILGI_STORE')) {
+                storeFile file(System.getenv('SILGI_STORE'))
+                storePassword System.getenv('SILGI_PASSWORD')
+                keyAlias 'silgi'
+                keyPassword System.getenv('SILGI_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.dev' }
+        release { signingConfig signingConfigs.release }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

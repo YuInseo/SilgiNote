@@ -1,0 +1,93 @@
+name: Verify and release APK
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute programs and queries and compare the offline bank
+        run: python3 tools/build_bank.py --check
+      - name: Check quiz and grading
+        run: |
+          node --check app/src/main/assets/app.js
+          node --test tests/engine.test.cjs
+
+  release:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Prepare SDK
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+          code=$(git rev-list --count HEAD)
+          echo "CI_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "CI_VERSION_NAME=1.0.$((code-1))" >> "$GITHUB_ENV"
+      - name: Build signed APK
+        env:
+          KEY: ${{ secrets.SILGI_KEY }}
+          SILGI_PASSWORD: ${{ secrets.SILGI_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEY" && test -n "$SILGI_PASSWORD" || exit 1
+          umask 077
+          export SILGI_STORE="$RUNNER_TEMP/silgi.p12"
+          trap 'rm -f "$SILGI_STORE"' EXIT
+          printf '%s' "$KEY" | base64 -d > "$SILGI_STORE"
+          unset KEY
+          ./gradlew --no-daemon --console=plain :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk SilgiNote.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs SilgiNote.apk
+      - name: Publish versioned GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum SilgiNote.apk > SHA256SUMS
+          digest=$(cut -d ' ' -f1 SHA256SUMS)
+          printf '{"versionCode":%s,"versionName":"%s","sha":"%s","sha256":"%s","apkUrl":"https://github.com/%s/releases/download/v%s/SilgiNote.apk"}\n' \
+            "$CI_VERSION_CODE" "$CI_VERSION_NAME" "$GITHUB_SHA" "$digest" "$GITHUB_REPOSITORY" "$CI_VERSION_NAME" > version.json
+          python3 -m json.tool version.json
+          tag="v$CI_VERSION_NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Published $tag already exists"
+            exit 0
+          fi
+          gh release create "$tag" SilgiNote.apk version.json SHA256SUMS \
+            --target "$GITHUB_SHA" --title "실기노트 $CI_VERSION_NAME" --latest \
+            --notes "정보처리기사 실기 연습용 Android 앱입니다. 아래 SilgiNote.apk를 설치하세요. Android 8 이상을 지원하며 학습 기록은 기기에 저장됩니다."
